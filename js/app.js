@@ -11,7 +11,7 @@
   const money = (n) =>
     "$" + (Math.round(n * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0 });
   const CDN = "https://cdn.shopify.com/s/files/1/0689/4511/7243/files/";
-  const img = (f, w) => `${CDN}${encodeURI(f)}?width=${w}`;
+  const img = (f, w) => (f.startsWith("img/") ? f : `${CDN}${encodeURI(f)}?width=${w}`); // "img/..." = a photo kept in this project
   const STORE = "https://roseina.com";
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
@@ -19,6 +19,26 @@
   const GLTILES = fine && !reduced;
   const P = window.ROSEINA_PRODUCTS || [];
   const byHandle = Object.fromEntries(P.map((p) => [p.h, p]));
+  const V = window.ROSEINA_VARIANTS || {}; // colour / box options per product handle (js/variants.js)
+
+  /* ---------------- product helpers ---------------- */
+  // "S-30 Classic Red" -> "Classic Red"
+  const niceValue = (v) => v.replace(/^[A-Z]{1,2}-\d+\s+/, "");
+  const niceName = (n) => ({ Color: "Colour", "Box Color": "Box colour" })[n] || n;
+  const hasOptions = (p) => !!V[p.h];
+  const priceLabel = (p) => {
+    const prices = hasOptions(p) ? V[p.h].v.map((row) => row[1]) : [p.p];
+    return (Math.min(...prices) < Math.max(...prices) ? "From " : "") + money(Math.min(...prices));
+  };
+  // every purchasable variant by id: { product index, price, option values, photo }
+  const variantById = new Map();
+  P.forEach((p, i) => {
+    if (hasOptions(p))
+      V[p.h].v.forEach((row) =>
+        variantById.set(row[0], { p: i, price: row[1], opts: row.slice(2, 5).filter(Boolean), photo: row[6] }),
+      );
+    else if (p.n === 1) variantById.set(p.v, { p: i, price: p.p, opts: [], photo: p.i[0] });
+  });
   const root = document.documentElement;
   if (reduced) root.classList.add("reduced");
 
@@ -50,24 +70,66 @@
   );
 
   /* ---------------- catalog (fold 2) ---------------- */
+  /* The grid in reading order: each entry is a product (index into data.js) or a colour of a product, written as
+     { piece: product handle, value: colour, photo: file in img/catalog }. A colour tile opens that product's quick view
+     with the colour already chosen. Five rows of eleven, and no picture appears twice. */
+  const colour = (piece, value, photo) => ({ piece, value, photo });
+  const CATALOG_ORDER = [
+    ...Array.from({ length: 44 }, (_, i) => i), // signature, boxes, vases, crosses, fun, fall, first Christmas piece
+    colour("rectangle-travertine-vases", "S-50 Blush Pink", "rectangle-travertine-vases-blush"),
+    colour("square-travertine-vases", "S-50 Blush Pink", "square-travertine-vases-blush"),
+    colour("round-travertine-vases", "S-50 Blush Pink", "round-travertine-vases-blush"),
+    44,
+    45,
+    46,
+    47,
+    48, // the other Christmas pieces
+    colour("rectangle-travertine-vases", "S-30 Classic Red", "rectangle-travertine-vases-red"),
+    colour("square-travertine-vases", "S-30 Classic Red", "square-travertine-vases-red"),
+    colour("round-travertine-vases", "S-30 Classic Red", "round-travertine-vases-red"),
+  ].map((e) => (typeof e === "number" ? { i: e } : { ...e, i: P.findIndex((p) => p.h === e.piece) }));
+  const CATALOG_PIECES = [...new Set(CATALOG_ORDER.map((e) => e.i))]; // each piece once, in grid order (used by quick view)
+
+  // grid pictures are prepared 4:5 portrait shots on white (img/catalog/<handle>.jpg)
+  // Opened from a folder, the liquid layer cannot read picture files, so it gets the embedded copies (catalog-inline.js).
+  // A picture without one is shown as a plain image there, so it is never blank.
+  const fromDisk = location.protocol === "file:";
+  const tilePicture = (name) => {
+    const inline = window.ROSEINA_INLINE?.[name];
+    return { src: inline || `img/catalog/${name}.jpg`, gl: GLTILES && (!fromDisk || !!inline) };
+  };
+
   const grid = $("[data-grid]");
-  grid.innerHTML = P.map(
-    (p, i) => `
-  <a class="tile" role="listitem" href="${STORE}/products/${esc(p.h)}" data-i="${i}" data-c="${esc(p.c)}" aria-label="${esc(p.t)}, ${p.n > 1 ? "from " : ""}${money(p.p)}">
-    <img src="${img(p.i[0], 420)}" alt="" loading="${i < 22 ? "eager" : "lazy"}" decoding="async"${GLTILES ? ' data-gl="grid" crossorigin="anonymous"' : ""}>
-    <span class="tile__veil"><span class="tile__name">${esc(p.t)}</span><span class="tile__price">${p.n > 1 ? "From " : ""}${money(p.p)}</span></span>
-  </a>`,
-  ).join("");
-  $("[data-min-price]").textContent = money(Math.min(...P.map((p) => p.p)));
-  $("[data-count-shown]").textContent = P.length;
+  grid.innerHTML = CATALOG_ORDER.map((e, slot) => {
+    const i = e.i;
+    const p = P[i];
+    const label = e.value ? `${p.t} (${niceValue(e.value)})` : p.t;
+    const picture = tilePicture(e.photo || p.h);
+    return `
+  <div class="tile" role="listitem" tabindex="0" data-i="${i}"${e.value ? ` data-v="${esc(e.value)}"` : ""} data-c="${esc(p.c)}" aria-label="${esc(label)}, ${priceLabel(p)}. Quick view">
+    <img src="${picture.src}" alt="" loading="${slot < 22 ? "eager" : "lazy"}" decoding="async"${picture.gl ? ' data-gl="grid"' : ""}>
+    <span class="tile__veil"><span class="tile__name">${esc(label)}</span><span class="tile__price">${priceLabel(p)}</span></span>
+  </div>`;
+  }).join("");
+  $("[data-min-price]").textContent = money(Math.min(...CATALOG_PIECES.map((i) => P[i].p)));
   const tiles = $$(".tile", grid);
+  const countShown = () => {
+    const shown = tiles.filter((t) => !t.hidden && !t.classList.contains("is-dim")).map((t) => t.dataset.i);
+    $("[data-count-shown]").textContent = new Set(shown).size;
+  };
+  countShown();
 
   grid.addEventListener("click", (e) => {
     const t = e.target.closest(".tile");
     if (!t) return;
-    if (e.metaKey || e.ctrlKey) return; // let power users open the store page
+    e.preventDefault(); // tiles are not links: a click only opens the quick view
+    openQV(+t.dataset.i, t.dataset.v);
+  });
+  grid.addEventListener("keydown", (e) => {
+    const t = e.target.closest?.(".tile");
+    if (!t || (e.key !== "Enter" && e.key !== " ")) return;
     e.preventDefault();
-    openQV(+t.dataset.i);
+    openQV(+t.dataset.i, t.dataset.v);
   });
   grid.addEventListener("mouseenter", () => grid.classList.add("is-hover"));
   grid.addEventListener("mouseleave", () => grid.classList.remove("is-hover"));
@@ -80,14 +142,12 @@
         x.setAttribute("aria-pressed", x === b);
       });
       const f = b.dataset.filter;
-      let n = 0;
       tiles.forEach((t) => {
         const on = f === "all" || t.dataset.c === f;
         t.classList.toggle("is-dim", !on);
-        n += on;
         t.tabIndex = on ? 0 : -1;
       });
-      $("[data-count-shown]").textContent = n;
+      countShown();
     }),
   );
 
@@ -95,6 +155,9 @@
   let cols = 11;
   const measureCols = () => {
     cols = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+    const rows = Math.floor(tiles.length / cols); // only whole rows are shown
+    tiles.forEach((t, i) => (t.hidden = i >= rows * cols));
+    countShown();
     tiles.forEach((t, i) =>
       t.style.setProperty("--k", (Math.sin(((i % cols) / Math.max(cols - 1, 1)) * Math.PI) * 0.8 + 0.2).toFixed(3)),
     );
@@ -147,8 +210,8 @@
       turn = 1 - turn;
       lift.tile = tile;
       lift.img.src = $("img", tile).src; // the tile's own picture is already loaded, so the card never flashes empty
-      lift.name.textContent = product.t;
-      lift.price.textContent = (product.n > 1 ? "From " : "") + money(product.p);
+      lift.name.textContent = $(".tile__name", tile).textContent;
+      lift.price.textContent = priceLabel(product);
       lift.el.classList.toggle("is-dim", tile.classList.contains("is-dim"));
       lift.el.classList.remove("is-on");
       placeLift(lift);
@@ -215,9 +278,9 @@
       <span class="feat__no">No. ${k + 1} &middot; ${esc(p.l)}</span>
       <h3 class="feat__title" data-split><span class="line">${esc(name)}</span></h3>
       <p class="feat__desc">${esc(copy)}</p>
-      <p class="feat__price">${p.n > 1 ? "From " : ""}${money(p.p)}</p>
+      <p class="feat__price">${priceLabel(p)}</p>
       <div class="feat__ctas">
-        ${p.n === 1 ? `<button class="btn btn--dark magnetic" data-add="${i}"><span>Add to bag</span></button>` : `<a class="btn btn--dark magnetic" href="${STORE}/products/${esc(p.h)}" target="_blank" rel="noopener"><span>Choose your colours</span><i aria-hidden="true">&rarr;</i></a>`}
+        ${hasOptions(p) ? `<button class="btn btn--dark magnetic" data-qv-open="${i}"><span>Choose your colours</span><i aria-hidden="true">&rarr;</i></button>` : `<button class="btn btn--dark magnetic" data-add="${p.v}"><span>Add to bag</span></button>`}
         <button class="btn btn--ghost magnetic" data-qv-open="${i}"><span>Quick look</span></button>
       </div>
     </div>
@@ -234,10 +297,10 @@
   });
 
   /* ---------------- bag (checks out on the Shopify store) ---------------- */
-  const BAG_KEY = "roseina-bag-v1";
+  const BAG_KEY = "roseina-bag-v2"; // items are { v: variant id, q: quantity }
   let bag = [];
   try {
-    bag = JSON.parse(localStorage.getItem(BAG_KEY) || "[]").filter((x) => P.some((p) => p.v === x.v));
+    bag = JSON.parse(localStorage.getItem(BAG_KEY) || "[]").filter((x) => variantById.has(x.v));
   } catch {
     bag = [];
   }
@@ -246,9 +309,8 @@
       localStorage.setItem(BAG_KEY, JSON.stringify(bag));
     } catch {}
   };
-  const findV = (v) => P.find((p) => p.v === v);
   function renderBag(bump) {
-    const count = bag.reduce((s, x) => s + x.q, 0);
+    const count = bag.reduce((sum, x) => sum + x.q, 0);
     const c = $("[data-bag-count]");
     c.textContent = count;
     c.classList.toggle("has", count > 0);
@@ -261,52 +323,52 @@
     box.innerHTML = bag.length
       ? bag
           .map((x) => {
-            const p = findV(x.v);
+            const info = variantById.get(x.v);
+            const p = P[info.p];
+            const fallback = img(p.i[0], 200);
             return `
     <div class="bag__item">
-      <img src="${img(p.i[0], 200)}" alt="">
-      <div><h4>${esc(p.t)}</h4><div class="qty"><button data-bq="${x.v}" data-d="-1" aria-label="One less">&minus;</button><span>${x.q}</span><button data-bq="${x.v}" data-d="1" aria-label="One more">+</button></div></div>
-      <div style="text-align:right"><div>${money(p.p * x.q)}</div><button class="bag__rm" data-brm="${x.v}">Remove</button></div>
+      <img src="${img(info.photo || p.i[0], 200)}" alt="" onerror="this.onerror=null;this.src='${fallback}'">
+      <div><h4>${esc(p.t)}</h4>${info.opts.length ? `<small class="bag__opts">${esc(info.opts.map(niceValue).join(" · "))}</small>` : ""}<div class="qty"><button data-bq="${x.v}" data-d="-1" aria-label="One less">&minus;</button><span>${x.q}</span><button data-bq="${x.v}" data-d="1" aria-label="One more">+</button></div></div>
+      <div style="text-align:right"><div>${money(info.price * x.q)}</div><button class="bag__rm" data-brm="${x.v}">Remove</button></div>
     </div>`;
           })
           .join("")
       : '<p class="bag__empty">Your bag is empty. The whole collection is <a class="ulink" href="#catalog" data-close>one scroll away</a>.</p>';
-    $("[data-bag-total]").textContent = money(bag.reduce((s, x) => s + findV(x.v).p * x.q, 0));
+    $("[data-bag-total]").textContent = money(bag.reduce((sum, x) => sum + variantById.get(x.v).price * x.q, 0));
     const co = $("[data-checkout]");
     co.href = bag.length ? `${STORE}/cart/${bag.map((x) => `${x.v}:${x.q}`).join(",")}` : `${STORE}/collections/all`;
     co.classList.toggle("is-disabled", !bag.length);
   }
-  function addToBag(i, q = 1, btn) {
-    const p = P[i];
-    if (!p) return;
-    if (p.n > 1) {
-      window.open(`${STORE}/products/${p.h}`, "_blank", "noopener");
-      return;
-    }
-    const ex = bag.find((x) => x.v === p.v);
-    ex ? (ex.q += q) : bag.push({ v: p.v, q });
+  function addToBag(variantId, q = 1, btn) {
+    const info = variantById.get(variantId);
+    if (!info) return;
+    const existing = bag.find((x) => x.v === variantId);
+    existing ? (existing.q += q) : bag.push({ v: variantId, q });
     saveBag();
     renderBag(true);
-    toast(`Added to your bag: ${p.t}`);
+    toast(
+      `Added to your bag: ${P[info.p].t}${info.opts.length ? " (" + info.opts.map(niceValue).join(", ") + ")" : ""}`,
+    );
     if (btn) {
-      const s = btn.querySelector("span");
-      const o = s.textContent;
+      const label = btn.querySelector("span");
+      const original = label.textContent;
       btn.classList.add("is-added");
-      s.textContent = "Added ✓";
+      label.textContent = "Added ✓";
       setTimeout(() => {
         btn.classList.remove("is-added");
-        s.textContent = o;
+        label.textContent = original;
       }, 1600);
     }
   }
   $("[data-bag-items]").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-bq]");
-    const r = e.target.closest("[data-brm]");
-    if (b) {
-      const x = bag.find((y) => y.v === +b.dataset.bq);
-      x.q += +b.dataset.d;
-      if (x.q < 1) bag = bag.filter((y) => y !== x);
-    } else if (r) bag = bag.filter((y) => y.v !== +r.dataset.brm);
+    const step = e.target.closest("[data-bq]");
+    const remove = e.target.closest("[data-brm]");
+    if (step) {
+      const item = bag.find((y) => y.v === +step.dataset.bq);
+      item.q += +step.dataset.d;
+      if (item.q < 1) bag = bag.filter((y) => y !== item);
+    } else if (remove) bag = bag.filter((y) => y.v !== +remove.dataset.brm);
     else return;
     saveBag();
     renderBag();
@@ -341,33 +403,91 @@
       stepQV(e.key === "ArrowRight" ? 1 : -1);
   });
 
-  /* quick view */
+  /* quick view: colour and box options, add to bag, or start a custom order from this design */
   const qv = $("[data-qv]");
-  let qvI = 0;
-  let qvQ = 1;
-  function fillQV() {
+  let qvI = 0; // product index shown
+  let qvQ = 1; // quantity
+  let qvSel = []; // chosen option values, one per option group
+
+  const variantsOf = (p) => (hasOptions(p) ? V[p.h].v : [[p.v, p.p, null, null, null, 1, p.i[0]]]);
+  const rowFor = (p, sel) => variantsOf(p).find((row) => sel.every((val, k) => row[2 + k] === val));
+  const inStock = (p, sel) => !!rowFor(p, sel)?.[5];
+
+  function fillQV(want) {
     const p = P[qvI];
     qvQ = 1;
-    const im = $("[data-qv-img]", qv);
-    im.src = img(p.i[0], 1100);
-    im.alt = p.t;
+    const rows = variantsOf(p);
+    const first = rows.find((row) => row[5]) || rows[0];
+    const wanted = want && rows.find((row) => row[2] === want); // a colour tile opens the product with its colour chosen
+    qvSel = hasOptions(p) ? (wanted || first).slice(2, 2 + V[p.h].o.length) : [];
     $("[data-qv-cat]", qv).textContent = p.l;
     $("[data-qv-title]", qv).textContent = p.t;
-    $("[data-qv-price]", qv).textContent = (p.n > 1 ? "From " : "") + money(p.p);
     $("[data-qv-desc]", qv).textContent = p.d;
     $("[data-qv-link]", qv).href = `${STORE}/products/${p.h}`;
-    $("[data-qv-buy]", qv).innerHTML =
-      p.n === 1
-        ? `<div class="qty"><button data-q="-1" aria-label="One less">&minus;</button><span data-qn>1</span><button data-q="1" aria-label="One more">+</button></div><button class="btn btn--dark" data-qv-add><span>Add to bag</span></button>`
-        : `<a class="btn btn--dark" href="${STORE}/products/${esc(p.h)}" target="_blank" rel="noopener"><span>Choose colour &amp; options</span><i aria-hidden="true">&rarr;</i></a>`;
+    renderOptions();
+    showVariant();
   }
-  function openQV(i) {
+
+  // one row of pills per option (colour, box colour, ...). Combinations that are sold out are crossed out.
+  function renderOptions() {
+    const p = P[qvI];
+    const groups = hasOptions(p) ? V[p.h].o : [];
+    $("[data-qv-opts]", qv).innerHTML = groups
+      .map(([name, values], k) => {
+        const pills = values
+          .map((val) => {
+            const test = qvSel.map((chosen, j) => (j === k ? val : chosen));
+            const row = V[p.h].v.find((r) => r[2 + k] === val && r[5]) || V[p.h].v.find((r) => r[2 + k] === val);
+            const dot =
+              k === 0 && groups.length > 0 && row[6]
+                ? `<img class="opt__dot" src="${img(row[6], 80)}" alt="" onerror="this.remove()">`
+                : "";
+            const cls = ["opt__pill", val === qvSel[k] ? "is-on" : "", inStock(p, test) ? "" : "is-out"].join(" ");
+            return `<button type="button" class="${cls}" data-opt="${k}" data-val="${esc(val)}" aria-pressed="${val === qvSel[k]}">${dot}<span>${esc(niceValue(val))}</span></button>`;
+          })
+          .join("");
+        return `<fieldset class="opt"><legend>${esc(niceName(name))}: <b>${esc(niceValue(qvSel[k]))}</b></legend><div class="opt__list">${pills}</div></fieldset>`;
+      })
+      .join("");
+  }
+
+  // photo, price and buy button for the chosen combination
+  function showVariant() {
+    const p = P[qvI];
+    const row = rowFor(p, qvSel) || variantsOf(p)[0];
+    const im = $("[data-qv-img]", qv);
+    const src = img(row[6] || p.i[0], 1100);
+    const backdrop = $("[data-qv-backdrop]", qv);
+    const paint = (url) => {
+      im.src = url;
+      backdrop.style.backgroundImage = `url("${url}")`;
+    };
+    if (im.getAttribute("src") !== src) {
+      im.onerror = () => {
+        im.onerror = null;
+        paint(img(p.i[0], 1100)); // a variant photo that can't load falls back to the main picture
+      };
+      gsap.fromTo(im, { opacity: 0.35 }, { opacity: 1, duration: 0.45, ease: "power2.out" });
+      paint(src);
+    }
+    im.alt = p.t;
+    $("[data-qv-price]", qv).textContent = money(row[1]);
+    $(".qv__custom", qv).hidden = !row[0]; // made-to-order colours already have the custom button as their main action
+    $("[data-qv-buy]", qv).innerHTML = !row[0]
+      ? `<button class="btn btn--dark" data-qv-customise><span>Order this design</span></button>` // not in the store yet: made to order
+      : row[5]
+      ? `<div class="qty"><button data-q="-1" aria-label="One less">&minus;</button><span data-qn>${qvQ}</span><button data-q="1" aria-label="One more">+</button></div><button class="btn btn--dark" data-qv-add="${row[0]}"><span>Add to bag</span></button>`
+      : `<button class="btn btn--dark is-disabled" disabled><span>Sold out. Try another option</span></button>`;
+  }
+
+  function openQV(i, want) {
     qvI = i;
-    fillQV();
+    fillQV(want);
     openSheet(qv);
   }
   function stepQV(d) {
-    qvI = (qvI + d + P.length) % P.length;
+    const at = CATALOG_PIECES.indexOf(qvI);
+    qvI = CATALOG_PIECES[(at + d + CATALOG_PIECES.length) % CATALOG_PIECES.length];
     const m = $(".qv__media img", qv);
     gsap.fromTo(m, { opacity: 0.2, scale: 1.04 }, { opacity: 1, scale: 1, duration: 0.6, ease: "power3.out" });
     fillQV();
@@ -381,8 +501,74 @@
       $("[data-qn]", qv).textContent = qvQ;
     }
     const a = e.target.closest("[data-qv-add]");
-    if (a) addToBag(qvI, qvQ, a);
+    if (a) addToBag(+a.dataset.qvAdd, qvQ, a);
+
+    const pill = e.target.closest("[data-opt]");
+    if (pill) {
+      const p = P[qvI];
+      const k = +pill.dataset.opt;
+      const next = qvSel.map((chosen, j) => (j === k ? pill.dataset.val : chosen));
+      if (!rowFor(p, next)) {
+        // that exact combination doesn't exist: keep the new choice and take the rest from the closest variant
+        const near =
+          V[p.h].v.find((r) => r[2 + k] === pill.dataset.val && r[5]) ||
+          V[p.h].v.find((r) => r[2 + k] === pill.dataset.val);
+        near.slice(2, 2 + next.length).forEach((val, j) => (next[j] = val));
+      } else if (!inStock(p, next)) {
+        // sold out with the current other choices: switch them to something that is available
+        const near = V[p.h].v.find((r) => r[2 + k] === pill.dataset.val && r[5]);
+        if (near) near.slice(2, 2 + next.length).forEach((val, j) => (next[j] = val));
+      }
+      qvSel = next;
+      renderOptions();
+      showVariant();
+    }
+
+    if (e.target.closest("[data-qv-customise]")) startCustom();
   });
+
+  /* ---------------- custom order, started from a design ---------------- */
+  const customBase = $("[data-custom-base]");
+  const customCta = $("[data-custom-cta]");
+  const CUSTOM_URL = `${STORE}/pages/custom-orders`;
+  function renderBase(base) {
+    customBase.hidden = !base;
+    if (!base) {
+      customCta.href = CUSTOM_URL;
+      return;
+    }
+    const thumb = $("img", customBase);
+    thumb.onerror = () => {
+      thumb.onerror = null;
+      thumb.src = base.fallback; // a variant photo that can't load falls back to the main picture
+    };
+    thumb.src = base.photo;
+    $("[data-base-title]", customBase).textContent = base.title;
+    $("[data-base-opts]", customBase).textContent = base.opts.join(" · ");
+    // the store's custom-order page receives the chosen design as URL parameters
+    customCta.href = `${CUSTOM_URL}?${new URLSearchParams(base.query)}`;
+  }
+  function startCustom() {
+    const p = P[qvI];
+    const row = rowFor(p, qvSel) || variantsOf(p)[0];
+    const query = { base: p.h, design: p.t };
+    if (hasOptions(p))
+      V[p.h].o.forEach(([name], k) => (query[name.toLowerCase().replace(/\s+/g, "_")] = niceValue(qvSel[k])));
+    renderBase({
+      title: p.t,
+      photo: img(row[6] || p.i[0], 200),
+      fallback: img(p.i[0], 200),
+      opts: qvSel.map(niceValue),
+      query,
+    });
+    closeSheet(qv);
+    // bring the starting-design card into view, a little above the middle of the screen
+    setTimeout(() => {
+      if (lenis) lenis.scrollTo(customBase, { offset: -innerHeight * 0.4, duration: 1.6 });
+      else customBase.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 60);
+  }
+  $("[data-base-clear]").addEventListener("click", () => renderBase(null));
 
   /* toast */
   let tt;
@@ -643,15 +829,6 @@
       stagger: 0.06,
       scrollTrigger: { trigger: ".faq__list", start: "top 85%" },
     });
-    gsap.fromTo(
-      ".foot__big",
-      { xPercent: 4 },
-      {
-        xPercent: 0,
-        ease: "none",
-        scrollTrigger: { trigger: ".foot", start: "top bottom", end: "bottom bottom", scrub: true },
-      },
-    );
   }
 
   /* ---------------- liquid section edges ----------------

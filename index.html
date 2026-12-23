@@ -77,11 +77,11 @@
     </figure>
     <div class="hero__col hero__col--r">
       <figure class="hero__img hero__img--r" data-speed="0.16">
-        <img data-gl src="https://cdn.shopify.com/s/files/1/0689/4511/7243/files/50RedHeartRose.jpg?width=900" alt="Fifty red roses arranged in a heart-shaped box" crossorigin="anonymous">
+        <img data-gl data-inline="hero-heart" src="img/hero/heart.webp" alt="Fifty red roses arranged in a heart-shaped box">
       </figure>
       <div class="hero__ctas reveal-up">
-        <a href="#catalog" class="btn btn--dark magnetic"><span>Explore the collection</span><i aria-hidden="true">&darr;</i></a>
-        <a href="#custom" class="btn btn--ghost magnetic"><span>Design a custom piece</span></a>
+        <a href="#catalog" class="btn btn--dark magnetic"><span>Explore collection</span><i aria-hidden="true">&darr;</i></a>
+        <a href="#custom" class="btn btn--ghost magnetic"><span>Custom piece</span></a>
       </div>
     </div>
   </div>
@@ -99,8 +99,8 @@
   <div class="catalog__head">
     <h2 id="catalog-title" class="catalog__title" data-split><span class="line">The whole garden,</span><span class="line"><em>at a glance.</em></span></h2>
     <div class="catalog__intro">
-      <p class="reveal-up">Every piece we make, on one page. Hover to meet each bloom, tap to see it up close, and add it to your bag in a click.</p>
-      <p class="catalog__meta reveal-up"><span data-count-shown>66</span> pieces &middot; from <span data-min-price>$15</span></p>
+      <p class="reveal-up">Our favourite pieces, all on one page. Hover to meet each bloom, tap to see it up close, and add it to your bag in a click.</p>
+      <p class="catalog__meta reveal-up"><span data-count-shown>49</span> pieces &middot; from <span data-min-price>$25</span></p>
     </div>
   </div>
 
@@ -111,7 +111,6 @@
     <button class="chip" data-filter="special" aria-pressed="false">Domes &amp; vases</button>
     <button class="chip" data-filter="fun" aria-pressed="false">Playful</button>
     <button class="chip" data-filter="seasonal" aria-pressed="false">Fall &amp; Christmas</button>
-    <button class="chip" data-filter="stems" aria-pressed="false">Single stems &amp; fillers</button>
   </div>
 
   <div class="grid" data-grid role="list"></div>
@@ -201,8 +200,13 @@
       <li>Add a monogram, message or brand mark</li>
       <li>Weddings, events and bulk orders welcome</li>
     </ul>
+    <div class="custom__base" data-custom-base hidden>
+      <img alt="">
+      <div><small>Your starting design</small><strong data-base-title></strong><em data-base-opts></em></div>
+      <button type="button" data-base-clear aria-label="Remove the starting design">&times;</button>
+    </div>
     <div class="hero__ctas reveal-up">
-      <a class="btn btn--dark magnetic" href="https://roseina.com/pages/custom-orders" target="_blank" rel="noopener"><span>Start your custom order</span><i aria-hidden="true">&rarr;</i></a>
+      <a class="btn btn--dark magnetic" data-custom-cta href="https://roseina.com/pages/custom-orders" target="_blank" rel="noopener"><span>Start your custom order</span><i aria-hidden="true">&rarr;</i></a>
       <a class="btn btn--ghost magnetic" href="#catalog"><span>Shop ready to ship</span></a>
     </div>
   </div>
@@ -266,6 +270,7 @@
     <div class="foot__brand">
       <img src="https://roseina.com/cdn/shop/files/WhatsApp_Image_2026-08-12_at_11.25.37_PM.jpg?width=800" alt="Roseina, preserved luxury roses, beauty that lasts" width="320" height="107" loading="lazy">
     </div>
+    <nav class="foot__links" aria-label="Footer">
     <div class="foot__col">
       <h4>Shop</h4>
       <a href="https://roseina.com/collections/roseina-signature-collection" target="_blank" rel="noopener">Signature Collection</a>
@@ -289,13 +294,19 @@
       <a href="https://roseina.com/policies/refund-policy" target="_blank" rel="noopener">Refund policy</a>
       <a href="https://roseina.com/account" target="_blank" rel="noopener">Your account</a>
     </div>
-    <div class="foot__col">
-      <h4>Follow</h4>
-      <a href="https://www.instagram.com/roseina_llc" target="_blank" rel="noopener">Instagram</a>
-      <a href="https://www.facebook.com/share/1C1dGXhSPR/" target="_blank" rel="noopener">Facebook</a>
+    </nav>
+  </div>
+  <!-- Icons: Phosphor Icons (MIT). They are drawn through the liquid layer when WebGL is available. -->
+  <div class="foot__follow">
+    <div class="foot__icons">
+    <a class="bigicon" data-gl-icon href="https://www.instagram.com/roseina_llc" target="_blank" rel="noopener" aria-label="Roseina on Instagram" draggable="false">
+      <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160ZM176,24H80A56.06,56.06,0,0,0,24,80v96a56.06,56.06,0,0,0,56,56h96a56.06,56.06,0,0,0,56-56V80A56.06,56.06,0,0,0,176,24Zm40,152a40,40,0,0,1-40,40H80a40,40,0,0,1-40-40V80A40,40,0,0,1,80,40h96a40,40,0,0,1,40,40ZM192,76a12,12,0,1,1-12-12A12,12,0,0,1,192,76Z"/></svg>
+    </a>
+    <a class="bigicon" data-gl-icon href="https://www.facebook.com/share/1C1dGXhSPR/" target="_blank" rel="noopener" aria-label="Roseina on Facebook" draggable="false">
+      <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm8,191.63V152h24a8,8,0,0,0,0-16H136V112a16,16,0,0,1,16-16h16a8,8,0,0,0,0-16H152a32,32,0,0,0-32,32v24H96a8,8,0,0,0,0,16h24v63.63a88,88,0,1,1,16,0Z"/></svg>
+    </a>
     </div>
   </div>
-  <div class="foot__big" aria-hidden="true" data-gl-text>beauty that lasts</div>
   <div class="foot__legal">
     <span>&copy; <span data-year>2026</span> Roseina</span>
     <a href="https://roseina.com/policies/privacy-policy" target="_blank" rel="noopener">Privacy</a>
@@ -307,16 +318,21 @@
 <!-- Quick view -->
 <div class="sheet" data-qv aria-hidden="true">
   <div class="sheet__scrim" data-close></div>
-  <aside class="sheet__panel qv" role="dialog" aria-modal="true" aria-labelledby="qv-title">
+  <aside data-lenis-prevent class="sheet__panel qv" role="dialog" aria-modal="true" aria-labelledby="qv-title">
     <button class="sheet__x" data-close aria-label="Close">&times;</button>
-    <div class="qv__media"><img data-qv-img alt=""></div>
+    <div class="qv__media"><div class="qv__backdrop" data-qv-backdrop aria-hidden="true"></div><img data-qv-img alt=""></div>
     <div class="qv__body">
       <p class="qv__cat" data-qv-cat></p>
       <h3 id="qv-title" class="qv__title" data-qv-title></h3>
       <p class="qv__price" data-qv-price></p>
       <p class="qv__desc" data-qv-desc></p>
+      <div class="qv__opts" data-qv-opts></div>
       <ul class="qv__perks"><li>Real roses, preserved by hand</li><li>Lasts for years, no water needed</li><li>Arrives gift-ready</li></ul>
       <div class="qv__buy" data-qv-buy></div>
+      <button type="button" class="btn btn--ghost qv__custom" data-qv-customise>
+        <svg class="ph" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M216,24H72A40,40,0,0,0,32,64v72a24,24,0,0,0,24,24h48l-7.89,46.67A8.42,8.42,0,0,0,96,208a32,32,0,0,0,64,0,8.42,8.42,0,0,0-.11-1.33L152,160h48a24,24,0,0,0,24-24V32A8,8,0,0,0,216,24ZM72,40H176V80a8,8,0,0,0,16,0V40h16v64H48V64A24,24,0,0,1,72,40ZM200,144H152a16,16,0,0,0-15.84,18.26l0,.2L144,208.6a16,16,0,0,1-32,0l7.8-46.14,0-.2A16,16,0,0,0,104,144H56a8,8,0,0,1-8-8V120H208v16A8,8,0,0,1,200,144Z"/></svg><span>Customise this design</span>
+      </button>
+      <p class="qv__hint">Love the shape but want your own colours, vessel or monogram? Start a custom order with this piece as the base.</p>
       <a class="qv__more ulink" data-qv-link target="_blank" rel="noopener">See full details on the store &rarr;</a>
       <div class="qv__nav"><button data-qv-prev aria-label="Previous piece">&larr; Previous</button><button data-qv-next aria-label="Next piece">Next &rarr;</button></div>
     </div>
@@ -326,7 +342,7 @@
 <!-- Bag -->
 <div class="sheet sheet--bag" data-bag aria-hidden="true">
   <div class="sheet__scrim" data-close></div>
-  <aside class="sheet__panel bag" role="dialog" aria-modal="true" aria-labelledby="bag-title">
+  <aside data-lenis-prevent class="sheet__panel bag" role="dialog" aria-modal="true" aria-labelledby="bag-title">
     <button class="sheet__x" data-close aria-label="Close">&times;</button>
     <h3 id="bag-title" class="bag__title">Your bag</h3>
     <div class="bag__items" data-bag-items></div>
@@ -345,6 +361,8 @@
 <script src="js/vendor/lenis.min.js"></script>
 <script src="js/vendor/three.min.js"></script>
 <script src="js/data.js"></script>
+<script src="js/variants.js"></script>
+<script>if (location.protocol === "file:") document.write('<script src="js/catalog-inline.js"><\/script>');</script>
 <script src="js/gl-layer.js"></script>
 <script src="js/app.js"></script>
 </body>

@@ -307,6 +307,44 @@
     };
     (document.fonts?.ready || Promise.resolve()).then(buildText);
 
+    /* ---- footer icons: each [data-gl-icon] link's SVG is drawn to a texture and rippled like the pictures ---- */
+    const buildIcon = (el) => {
+      const svg = el.querySelector("svg");
+      if (!svg) return;
+      const size = 512;
+      const clone = svg.cloneNode(true);
+      clone.setAttribute("width", size);
+      clone.setAttribute("height", size);
+      clone.setAttribute("fill", getComputedStyle(el).color);
+      const image = new Image();
+      image.onload = () => {
+        const c = document.createElement("canvas");
+        c.width = c.height = size;
+        c.getContext("2d").drawImage(image, 0, 0, size, size);
+        const u = baseUniforms();
+        Object.assign(u, { uCover: { value: 0 }, uAmp: { value: 9 }, uRad: { value: 200 }, uEdge: { value: 0 } });
+        const tex = new CanvasTexture(c);
+        tex.colorSpace = NoColorSpace;
+        tex.minFilter = LinearFilter;
+        tex.generateMipmaps = false;
+        u.uTex.value = tex;
+        u.uImg.value.set(size, size);
+        const it = { el: null, fig: el, mesh: makeMesh(u), u, ready: true, box: null, icon: true, h: 0 };
+        items.push(it);
+        scene.add(it.mesh);
+        ScrollTrigger.create({
+          trigger: el,
+          start: "top 98%",
+          once: true,
+          onEnter: () =>
+            gsap.to(u.uReveal, { value: 1, duration: 2.2, ease: "power3.out", onUpdate: () => (dirty = true) }),
+        });
+        document.documentElement.classList.add("has-gl-icons");
+      };
+      image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(clone));
+    };
+    document.querySelectorAll("[data-gl-icon]").forEach(buildIcon);
+
     let vel = 0;
     const t0 = performance.now();
     let last = t0;
@@ -340,7 +378,8 @@
           // plane sits over the DOM line, widened a little for italic overshoot
           const pl = parseFloat(getComputedStyle(it.fig).paddingLeft) || 0;
           b = { x: r.left + pl - it.text.pad, y: r.top + r.height / 2 - it.text.h * 0.52, w: it.text.w, h: it.text.h };
-        } else if (it.grid)
+        } else if (it.icon) b = { x: r.left, y: r.top, w: r.width, h: r.height };
+        else if (it.grid)
           b = { x: r.left - 0.5, y: r.top - 0.5, w: r.width + 1, h: r.height + 1 }; // 1px overlap hides seams
         else b = { x: r.left, y: r.top, w: r.width, h: r.height };
         it.box = b;
@@ -356,11 +395,11 @@
           alpha = parseFloat(cs.opacity);
           const m = cs.filter.match(/grayscale\(([\d.]+)/);
           gray = m ? +m[1] : 0;
-        } else if (!it.text) {
+        } else if (!it.text && !it.icon) {
           const o = parseFloat(it.fig.style.opacity);
           alpha = Number.isNaN(o) ? 1 : o;
         }
-        if (!it.text && !it.grid) u.uRadius.value = parseFloat(getComputedStyle(it.fig).borderTopLeftRadius) || 0;
+        if (!it.text && !it.icon && !it.grid) u.uRadius.value = parseFloat(getComputedStyle(it.fig).borderTopLeftRadius) || 0;
         // how strongly this plane is being rippled
         let hot;
         if (it.grid) hot = gridHot;
@@ -370,7 +409,7 @@
           hot = it.h;
         }
         const energy = ptr.e * hot;
-        if (!it.grid && !it.text) u.uRad.value = Math.max(140, Math.max(b.w, b.h) * 0.36);
+        if (!it.grid && !it.text && !it.icon) u.uRad.value = Math.max(140, Math.max(b.w, b.h) * 0.36);
         if (it.grid) u.uRad.value = Math.max(200, (gr ? gr.width : 1200) / 6);
         if (energy > 0) u.uMouse.value.set(ptr.sx - b.x, b.y + b.h - ptr.sy);
         u.uEnergy.value = energy;
